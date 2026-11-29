@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Rogue Agent Editor — Mobile</title>
+<style>
+  :root{
+    --bg:#0a0e14; --bg2:#11161f; --panel:#161c28; --fg:#c9d1d9;
+    --neon:#00ffcc; --neon2:#ff2a6d; --neon3:#05d9e8; --warn:#ffb000; --err:#ff3860; --ok:#7cfc00;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; height:100%}
+  #rain{position:fixed;inset:0;z-index:0;opacity:.35;pointer-events:none}
+  .wrap{position:relative;z-index:1;max-width:900px;margin:0 auto;padding:10px 12px 90px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:8px;
+    background:var(--bg2);border:1px solid #1f2a3a;border-radius:10px;padding:10px 12px}
+  header h1{font-size:15px;margin:0;color:var(--neon);letter-spacing:.5px}
+  header .sub{font-size:11px;color:var(--neon3)}
+  .pill{font-size:11px;border:1px solid #1f2a3a;border-radius:999px;padding:4px 10px;background:var(--panel)}
+  nav{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}
+  nav button{flex:1;min-width:70px;padding:11px 6px;border-radius:10px;border:1px solid #1f2a3a;
+    background:var(--panel);color:var(--fg);font:inherit;font-size:13px;cursor:pointer}
+  nav button.active{background:var(--neon);color:#000;font-weight:700;border-color:var(--neon)}
+  section{display:none;background:var(--bg2);border:1px solid #1f2a3a;border-radius:12px;padding:12px}
+  section.active{display:block}
+  h2{font-size:13px;margin:0 0 8px;color:var(--neon3)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+  button.act{background:var(--panel);color:var(--fg);border:1px solid #2a3a52;border-radius:9px;
+    padding:10px 12px;font:inherit;font-size:13px;cursor:pointer}
+  button.act.primary{background:var(--neon);color:#000;font-weight:700;border-color:var(--neon)}
+  button.act.danger{background:#2a0f1a;border-color:#5a1f33;color:#ff8fa8}
+  button.act:active{transform:scale(.98)}
+  textarea,input[type=text]{width:100%;background:#0d1117;color:var(--fg);border:1px solid #1f2a3a;
+    border-radius:10px;padding:10px;font:inherit;font-size:13px;line-height:1.5;outline:none}
+  textarea:focus,input[type=text]:focus{border-color:var(--neon)}
+  #editor{height:46vh;white-space:pre;overflow:auto}
+  #queue{height:30vh}
+  #report{height:46vh;white-space:pre-wrap}
+  .filelist{list-style:none;margin:8px 0;padding:0;max-height:38vh;overflow:auto}
+  .filelist li{padding:10px;border:1px solid #1f2a3a;border-radius:9px;margin-bottom:6px;
+    background:#0d1117;cursor:pointer;font-size:13px;word-break:break-all}
+  .filelist li.sel{border-color:var(--neon);color:var(--neon)}
+  .filelist li small{color:#6a737d;display:block;font-size:11px}
+  .log{background:#000;border:1px solid #1f2a3a;border-radius:10px;padding:10px;
+    font-size:12px;white-space:pre-wrap;max-height:26vh;overflow:auto;color:var(--ok)}
+  .log .e{color:var(--err)} .log .w{color:var(--warn)}
+  .op{border:1px solid #1f2a3a;border-radius:10px;padding:10px;margin:6px 0;background:#0d1117;font-size:13px}
+  .op label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+  .op code{color:var(--neon3);word-break:break-all}
+  .hint{font-size:12px;color:#8b949e;line-height:1.6}
+  .hint code{background:#0d1117;padding:2px 6px;border-radius:6px;color:var(--neon)}
+  footer{position:fixed;left:0;right:0;bottom:0;z-index:2;background:rgba(10,14,20,.92);
+    border-top:1px solid #1f2a3a;padding:8px 12px;font-size:12px;color:#8b949e;text-align:center}
+  .hidden{display:none!important}
+  @media (max-width:520px){ header h1{font-size:13px} nav button{font-size:12px;padding:10px 4px} }
+</style>
+</head>
+<body>
+<canvas id="rain"></canvas>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>◢ ROGUE AGENT EDITOR ◣</h1>
+      <div class="sub">MOBILE EDITION — NEURAL LINK: STABLE</div>
+    </div>
+    <span class="pill" id="status">SYSTEM ONLINE</span>
+  </header>
+
+  <nav>
+    <button data-tab="files" class="active">📁 Files</button>
+    <button data-tab="editor">📝 Editor</button>
+    <button data-tab="queue">🤖 Agent</button>
+    <button data-tab="report">📊 Report</button>
+  </nav>
+
+  <!-- FILES -->
+  <section id="tab-files" class="active">
+    <h2>PROJECT FILES <span id="count"></span></h2>
+    <div class="row">
+      <button class="act" id="btnUpload">📤 Upload files</button>
+      <button class="act" id="btnUploadFolder">📤 Upload folder</button>
+      <button class="act" id="btnNew">➕ New file</button>
+    </div>
+    <input type="file" id="fileInput" multiple class="hidden">
+    <input type="file" id="folderInput" multiple webkitdirectory class="hidden">
+    <div class="row">
+      <input type="text" id="newName" placeholder="new file name, e.g. src/main.py">
+    </div>
+    <ul class="filelist" id="fileList"></ul>
+    <p class="hint">Files are stored in this browser (localStorage) and survive reloads.
+      Tap a file to edit it. Use <b>Download</b> in the Editor tab to save a copy to your phone.</p>
+  </section>
+
+  <!-- EDITOR -->
+  <section id="tab-editor">
+    <h2 id="curFile">(no file selected)</h2>
+    <textarea id="editor" spellcheck="false" placeholder="Select a file from the Files tab, or create a new one..."></textarea>
+    <div class="row">
+      <button class="act primary" id="btnSave">💾 Save</button>
+      <button class="act" id="btnDownload">⬇ Download</button>
+      <button class="act danger" id="btnDelete">🗑 Delete file</button>
+    </div>
+    <p class="hint">Tip: <code>Ctrl/Cmd + S</code> saves on desktop. On mobile, tap Save.</p>
+  </section>
+
+  <!-- AGENT QUEUE -->
+  <section id="tab-queue">
+    <h2>AGENT TASK QUEUE</h2>
+    <p class="hint">Paste JSON from any free AI chat (Gemini / ChatGPT / Qwen / DeepSeek), then
+      <b>Preview</b> → check each operation → <b>Execute</b>. Nothing changes until you approve.</p>
+    <textarea id="queue" spellcheck="false"></textarea>
+    <div class="row">
+      <button class="act" id="btnValidate">✓ Validate</button>
+      <button class="act primary" id="btnPreview">👁 Preview</button>
+      <button class="act" id="btnExample">📄 Load example</button>
+    </div>
+    <div id="ops"></div>
+    <div class="row">
+      <button class="act primary" id="btnExecute">▶ Execute approved</button>
+      <button class="act" id="btnUndo">↩ Undo last</button>
+    </div>
+    <div class="log" id="log">Ready. Paste a queue above.</div>
+  </section>
+
+  <!-- REPORT -->
+  <section id="tab-report">
+    <h2>PROJECT REPORT (for AI chats)</h2>
+    <div class="row">
+      <button class="act primary" id="btnReport">📋 Generate report</button>
+      <button class="act" id="btnCopy">📋 Copy to clipboard</button>
+    </div>
+    <textarea id="report" readonly placeholder="Tap Generate report, then Copy, then paste into your AI chat and ask it to reply with a JSON queue."></textarea>
+  </section>
+</div>
+<footer>Works offline • Files stay on your phone • Rogue Agent Editor</footer>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const LS_KEY = "rogue_files_v1";
+let files = {};            // path -> content
+let current = null;        // current file path
+let undoStack = [];        // {path, content|null}
+let pendingOps = [];       // previewed ops
+
+function load(){
+  try{ files = JSON.parse(localStorage.getItem(LS_KEY) || "{}"); }catch(e){ files = {}; }
+}
+function persist(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(files)); }
+  catch(e){ log("⚠ Storage full — download your files!", "w"); }
+}
+function log(msg, cls){
+  const el = $("#log");
+  const line = document.createElement("div");
+  if(cls) line.className = cls;
+  line.textContent = msg;
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+function setStatus(t){ $("#status").textContent = t; }
+
+/* ---------- tabs ---------- */
+document.querySelectorAll("nav button").forEach(b=>{
+  b.addEventListener("click", ()=>{
+    document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
+    document.querySelectorAll("section").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    $("#tab-"+b.dataset.tab).classList.add("active");
+  });
+});
+
+/* ---------- files ---------- */
+function renderFiles(){
+  const ul = $("#fileList"); ul.innerHTML = "";
+  const names = Object.keys(files).sort();
+  $("#count").textContent = `(${names.length})`;
+  if(!names.length){
+    ul.innerHTML = '<li style="cursor:default">No files yet — upload files or create one above.</li>';
+    return;
+  }
+  names.forEach(n=>{
+    const li = document.createElement("li");
+    if(n===current) li.className="sel";
+    li.innerHTML = "";
+    li.appendChild(document.createTextNode("📄 "+n));
+    const sm = document.createElement("small");
+    sm.textContent = files[n].length + " chars";
+    li.appendChild(sm);
+    li.addEventListener("click", ()=>openFile(n));
+    ul.appendChild(li);
+  });
+}
+function openFile(name){
+  current = name;
+  $("#editor").value = files[name] ?? "";
+  $("#curFile").textContent = "📄 " + name;
+  renderFiles();
+  document.querySelector('[data-tab="editor"]').click();
+}
+function addFiles(list, stripPrefix){
+  let added = 0;
+  Array.from(list).forEach(f=>{
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      let path = stripPrefix ? (f.webkitRelativePath || f.name) : f.name;
+      if(files[path] !== undefined && !confirm(path+" exists. Overwrite?")) return;
+      files[path] = String(reader.result);
+      added++; persist(); renderFiles();
+      log("✓ Loaded "+path);
+    };
+    reader.readAsText(f);
+  });
+}
+$("#btnUpload").addEventListener("click", ()=>$("#fileInput").click());
+$("#btnUploadFolder").addEventListener("click", ()=>$("#folderInput").click());
+$("#fileInput").addEventListener("change", e=>addFiles(e.target.files,false));
+$("#folderInput").addEventListener("change", e=>addFiles(e.target.files,true));
+$("#btnNew").addEventListener("click", ()=>{
+  const name = $("#newName").value.trim();
+  if(!name) return alert("Type a file name first, e.g. src/main.py");
+  if(files[name] !== undefined && !confirm(name+" exists. Overwrite?")) return;
+  files[name] = ""; persist(); $("#newName").value=""; openFile(name);
+});
+
+/* ---------- editor ---------- */
+$("#btnSave").addEventListener("click", ()=>{
+  if(!current) return alert("Select a file first.");
+  files[current] = $("#editor").value; persist(); renderFiles();
+  setStatus("SAVED ✓"); log("✓ Saved "+current);
+});
+$("#btnDownload").addEventListener("click", ()=>{
+  if(!current) return alert("Select a file first.");
+  const blob = new Blob([$("#editor").value], {type:"text/plain"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = current.split("/").pop() || "file.txt";
+  a.click(); URL.revokeObjectURL(a.href);
+});
+$("#btnDelete").addEventListener("click", ()=>{
+  if(!current) return;
+  if(!confirm("Delete "+current+"? (Undo can restore it)")) return;
+  undoStack.push({path:current, content:files[current]});
+  delete files[current]; persist();
+  current=null; $("#editor").value=""; $("#curFile").textContent="(no file selected)";
+  renderFiles(); log("🗑 Deleted "+current, "w");
+});
+
+/* ---------- queue ---------- */
+const EXAMPLE = {
+  queue:[{
+    operation:"create_file",
+    target_path:"src/main.py",
+    code:"print('System Online')\n",
+    task:"Initialize main application entry point",
+    conflict_resolution:"ask"
+  }]
+};
+$("#queue").value = JSON.stringify(EXAMPLE, null, 2);
+$("#btnExample").addEventListener("click", ()=>{ $("#queue").value = JSON.stringify(EXAMPLE, null, 2); });
+
+function normalize(data){
+  let items;
+  if(data && Array.isArray(data.queue)) items = data.queue;
+  else if(Array.isArray(data)) items = data;
+  else if(data && typeof data==="object") items = [data];
+  else throw new Error("Queue must be an object with a 'queue' list, or a list.");
+  return items.map(raw=>{
+    const op = {...raw};
+    if(!op.operation && op.file_path){ op.operation="create_file"; op.target_path=op.file_path; }
+    op.operation = String(op.operation||"create_file").toLowerCase();
+    op.target_path = op.target_path || op.file_path || op.path || "";
+    op.source_path = op.source_path || op.source || "";
+    op.code = op.code ?? op.content ?? op.new_code ?? "";
+    op.command = op.command || op.cmd || "";
+    op.task = op.task || op.instructions || "";
+    op.conflict_resolution = op.conflict_resolution || "ask";
+    return op;
+  });
+}
+function describe(op){
+  switch(op.operation){
+    case "create_file": case "write": case "create": case "overwrite": return "WRITE  "+op.target_path;
+    case "create_folder": case "mkdir": return "MKDIR  "+op.target_path;
+    case "move": case "rename": case "refactor": return "MOVE   "+op.source_path+" → "+op.target_path;
+    case "copy": return "COPY   "+op.source_path+" → "+op.target_path;
+    case "delete": case "remove": case "rm": return "DELETE "+op.target_path;
+    case "execute_command": case "run": case "command": return "RUN    "+op.command;
+    default: return op.operation.toUpperCase()+"  "+op.target_path;
+  }
+}
+function parseQueue(){
+  const raw = $("#queue").value.trim();
+  if(!raw) throw new Error("Queue is empty.");
+  return normalize(JSON.parse(raw));
+}
+$("#btnValidate").addEventListener("click", ()=>{
+  try{
+    const ops = parseQueue();
+    log("✓ Valid queue: "+ops.length+" operation(s).");
+    ops.forEach(o=>log("  • "+describe(o)));
+  }catch(e){ log("✗ "+e.message, "e"); }
+});
+$("#btnPreview").addEventListener("click", ()=>{
+  const box = $("#ops"); box.innerHTML = "";
+  try{ pendingOps = parseQueue(); }
+  catch(e){ log("✗ "+e.message, "e"); return; }
+  pendingOps.forEach((op,i)=>{
+    const div = document.createElement("div"); div.className="op";
+    const lab = document.createElement("label");
+    const cb = document.createElement("input"); cb.type="checkbox"; cb.checked=true; cb.id="op"+i;
+    const span = document.createElement("span");
+    const code = document.createElement("code"); code.textContent = describe(op);
+    span.appendChild(code);
+    if(op.task){ span.appendChild(document.createTextNode(" — "+op.task)); }
+    lab.appendChild(cb); lab.appendChild(span); div.appendChild(lab); box.appendChild(div);
+  });
+  log("👁 Preview ready — uncheck anything you don't want, then Execute.");
+});
+function backup(path){
+  undoStack.push({path, content: (path in files) ? files[path] : null});
+}
+function execOp(op){
+  const o = op.operation;
+  if(["create_file","write","create","overwrite"].includes(o)){
+    if(!op.target_path) throw new Error("Missing target_path");
+    if(op.target_path in files){
+      if(op.conflict_resolution==="skip") return "skipped (exists)";
+      if(op.conflict_resolution==="ask" && !confirm(op.target_path+" exists. Overwrite?")) return "skipped by user";
+    }
+    backup(op.target_path);
+    files[op.target_path] = op.code;
+    return "written";
+  }
+  if(["create_folder","mkdir"].includes(o)) return "folder noted (browser has no folders — files use paths)";
+  if(["move","rename","refactor"].includes(o)){
+    if(!(op.source_path in files)) throw new Error("Source not found: "+op.source_path);
+    backup(op.target_path);
+    files[op.target_path] = files[op.source_path];
+    delete files[op.source_path];
+    return "moved";
+  }
+  if(o==="copy"){
+    if(!(op.source_path in files)) throw new Error("Source not found: "+op.source_path);
+    backup(op.target_path);
+    files[op.target_path] = files[op.source_path];
+    return "copied";
+  }
+  if(["delete","remove","rm"].includes(o)){
+    if(!confirm("Delete "+op.target_path+"?")) return "skipped by user";
+    if(!(op.target_path in files)) throw new Error("Not found: "+op.target_path);
+    backup(op.target_path);
+    delete files[op.target_path];
+    return "deleted";
+  }
+  if(["execute_command","run","command"].includes(o)){
+    return "⚠ Commands can't run in a phone browser — run this on desktop/PC instead.";
+  }
+  throw new Error("Unknown operation: "+o);
+}
+$("#btnExecute").addEventListener("click", ()=>{
+  if(!pendingOps.length) return alert("Tap Preview first.");
+  let done=0, skipped=0;
+  pendingOps.forEach((op,i)=>{
+    const cb = document.getElementById("op"+i);
+    if(cb && !cb.checked){ skipped++; return; }
+    try{ log("✓ "+describe(op)+" — "+execOp(op)); done++; }
+    catch(e){ log("✗ "+describe(op)+" — "+e.message, "e"); }
+  });
+  persist(); renderFiles();
+  if(current && current in files) $("#editor").value = files[current];
+  log(`▶ Done: ${done} executed, ${skipped} skipped. Undo available.`);
+  setStatus("QUEUE DONE ✓");
+});
+$("#btnUndo").addEventListener("click", ()=>{
+  const u = undoStack.pop();
+  if(!u) return alert("Nothing to undo.");
+  if(u.content===null) delete files[u.path]; else files[u.path]=u.content;
+  persist(); renderFiles();
+  if(current===u.path) $("#editor").value = files[u.path] ?? "";
+  log("↩ Undid change to "+u.path);
+});
+
+/* ---------- report ---------- */
+$("#btnReport").addEventListener("click", ()=>{
+  const names = Object.keys(files).sort();
+  const lines = ["PROJECT REPORT", "=".repeat(50), ""];
+  names.forEach(n=>{
+    lines.push("📄 "+n+" ("+files[n].length+" chars)");
+    lines.push(files[n].split("\n").slice(0,15).map(l=>"    "+l.slice(0,120)).join("\n"));
+    lines.push("");
+  });
+  lines.push("Total files: "+names.length);
+  $("#report").value = lines.join("\n");
+});
+$("#btnCopy").addEventListener("click", async ()=>{
+  try{ await navigator.clipboard.writeText($("#report").value); setStatus("COPIED ✓"); }
+  catch(e){ $("#report").select(); document.execCommand("copy"); setStatus("COPIED ✓"); }
+});
+
+/* ---------- matrix rain ---------- */
+const cv = $("#rain"), ctx = cv.getContext("2d");
+const CH = "アカサタナハマヤラワ0123456789$#@%&*+=";
+let drops = [];
+function resize(){ cv.width=innerWidth; cv.height=innerHeight; }
+addEventListener("resize", resize); resize();
+setInterval(()=>{
+  ctx.fillStyle="rgba(0,0,0,.08)"; ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.fillStyle="#00ffcc"; ctx.font="14px monospace";
+  if(drops.length < 45) drops.push({x:Math.random()*cv.width, y:0, s:2+Math.random()*5});
+  drops.forEach(d=>{
+    ctx.fillText(CH[Math.floor(Math.random()*CH.length)], d.x, d.y);
+    d.y += d.s; if(d.y > cv.height){ d.y=0; d.x=Math.random()*cv.width; }
+  });
+}, 50);
+
+/* ---------- boot ---------- */
+load(); renderFiles();
+if(Object.keys(files).length) openFile(Object.keys(files).sort()[0]);
+log("Ready. Files are saved in this browser.");
+</script>
+</body>
+</html>
